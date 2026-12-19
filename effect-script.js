@@ -305,6 +305,9 @@ const state = {
         "gray": {
             name: "Grayscale"
         },
+        "single-tone": {
+            name: "Single Tone"
+        },
         "step-color": {
             name: "Limit color palette (RGB)"
         },
@@ -395,6 +398,21 @@ function updateUI() {
 
 updateUI();
 
+function spotLightArea(data, i) {
+    const R = data[i] * state.factorR / 100;
+    const G = data[i + 1] * state.factorG / 100;
+    const B = data[i + 2] * state.factorB / 100;
+    if (R > 200 && G > 200 && B > 200) {
+        data[i] = 255;//Math.min(255, Math.max(0, R));
+        data[i + 1] = 255;//Math.min(255, Math.max(0, G));
+        data[i + 2] = 255;//Math.min(255, Math.max(0, B));
+    } else {
+        data[i] = Math.min(255, Math.max(0, R * 0.8));
+        data[i + 1] = Math.min(255, Math.max(0, G * 0.8));
+        data[i + 2] = Math.min(255, Math.max(0, B * 0.8));
+    }
+}
+
 function applyRGB(data, i) {
     const R = data[i] * state.factorR / 100;
     const G = data[i + 1] * state.factorG / 100;
@@ -435,18 +453,18 @@ function applyCMY(data, i) {
     data[i + 2] = rgb.b;
 }
 
-function applyHSV(data, i) {
+function applyHSV(data, i, singleTone) {
     const hsv = Converter.RGB2HSV(
         data[i],
         data[i + 1],
         data[i + 2]
     );
     const offsetH = state.offsetH < 0 ? state.offsetH + 360 : state.offsetH;
-    var H = hsv.h + offsetH / 360;
+    var H = singleTone ? offsetH / 360 : hsv.h + offsetH / 360;
     if (H > 1) {
         H -= 1;
     }
-    const S = hsv.s * state.factorS / 100;
+    const S = Math.max(singleTone ? 0.5 : 0, hsv.s) * state.factorS / 100;
     const V = hsv.v * state.factorV / 100;
     const rgb = Converter.HSV2RGB(H, S, V);
     data[i] = rgb.r;
@@ -566,13 +584,16 @@ function applyEffect() {
             applyCMY(data, i);
         }
         else if (state.selectedEffect === "hsv") {
-            applyHSV(data, i);
+            applyHSV(data, i, false);
         }
         else if (state.selectedEffect === "hsl") {
             applyHSL(data, i);
         }
         else if (state.selectedEffect === "gray") {
             applyGray(data, i);
+        }
+        else if (state.selectedEffect === "single-tone") {
+            applyHSV(data, i, true);
         }
         else if (state.selectedEffect === "step-color") {
             applyStepColor(data, i);
@@ -758,7 +779,7 @@ function updateColorMode(mode) {
         elements.cmykPanel.style.display = "block";
         elements.factorK.parentElement.style.display = "none";
     }
-    else if (state.selectedEffect === "hsv") {
+    else if (state.selectedEffect === "hsv" || state.selectedEffect === "single-tone") {
         elements.hsvlPanel.style.display = "block";
         elements.factorL.parentElement.style.display = "none";
         elements.factorV.parentElement.style.display = "flex";
